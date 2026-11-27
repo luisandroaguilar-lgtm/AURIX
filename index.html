@@ -2392,142 +2392,20 @@
 
         <div style="border-top:1px solid var(--border-light); padding-top:12px;">
           <div style="font-size:13px; font-weight:700; color:var(--espresso); margin-bottom:4px;">
-            🌐 ¿Lo subiste a tu propio GitHub Pages? (Sincronización con tu cuenta GitHub)
+            🌐 Sincronización en tu cuenta de GitHub (Unificada para Celular, Tablet y Laptop)
           </div>
           <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px; line-height:1.45;">
-            Si abres <code>index.html</code> desde tu enlace de GitHub Pages en tu celular, tablet y laptop, pega aquí un <strong>GitHub Personal Access Token</strong> (con permiso <code>gist</code>) para guardar y sincronizar toda tu bóveda automáticamente en tu nube privada de GitHub:
+            Pega tu <strong>GitHub Personal Access Token</strong> (con permiso <code>gist</code>) en tus dispositivos. Aurix detectará y usará automáticamente el <strong>mismo ID de Gist</strong> en todos ellos, sincronizando al abrir/guardar y cada <strong>1 hora</strong> sin gastar datos:
           </p>
           <div style="display:flex; flex-direction:column; gap:8px;">
-            <input type="password" id="input-github-token" class="field-input" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx (Token de GitHub opcional)" />
+            <input type="password" id="input-github-token" class="field-input" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx (Token de GitHub)" />
             <div style="display:flex; gap:8px; align-items:center;">
-              <input type="text" id="input-github-gist-id" class="field-input" placeholder="ID de Gist (se crea solo al guardar por primera vez)" />
+              <input type="text" id="input-github-gist-id" class="field-input" placeholder="ID de Gist único (se vincula automáticamente)" />
               <button type="button" id="btn-save-github-sync" class="btn-doc-tool btn-espresso" style="height:38px; white-space:nowrap;">Conectar GitHub</button>
             </div>
           </div>
         </div>
-      </div>
-
-      <div class="modal-foot" style="justify-content:space-between;">
-        <button type="button" id="btn-force-sync-now" class="btn-doc-tool">🔄 Sincronizar ahora</button>
-        <button type="button" class="btn-modal-save" data-close-modal="modal-cloud-sync">Listo</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Toast Stack -->
-  <div id="toast-stack" class="toast-stack"></div>
-
-  <!-- ========================================================================
-       MOTOR DE AURIX (PARSER LATEX + TABLAS MARKDOWN + SINCRONIZACIÓN NUBE)
-       ======================================================================== -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-    // ------------------------------------------------------------------------
-    // 1. PALETA DE 4 COLORES DE RESALTO Y 4 COLORES DE LETRA
-    // ------------------------------------------------------------------------
-    const HIGHLIGHT_4 = [
-      { id: 'amber', name: 'Ámbar Suave (Dato Clave)', hex: '#FDE68A', border: '#D97706' },
-      { id: 'rose', name: 'Rosa Pálido (Clínica / Diagnóstico)', hex: '#FBCFE8', border: '#BE185D' },
-      { id: 'sage', name: 'Verde Salvia (Perla / Tratamiento)', hex: '#BBF7D0', border: '#15803D' },
-      { id: 'sand', name: 'Arena Cálida (Nota / Esquema)', hex: '#FED7AA', border: '#C2410C' }
-    ];
-
-    const TEXT_COLORS_4 = [
-      { id: 'espresso', name: 'Marrón Espresso', value: '#2C1E16' },
-      { id: 'terracotta', name: 'Rosa Terracota', value: '#8C4A56' },
-      { id: 'forest', name: 'Verde Bosque', value: '#2F5D46' },
-      { id: 'slate', name: 'Gris Pizarra', value: '#475569' }
-    ];
-
-    // ------------------------------------------------------------------------
-    // 2. CONTENIDO DEMO INICIAL (TABLAS Y FÓRMULAS LATEX RENDERIZADAS)
-    // ------------------------------------------------------------------------
-    const INITIAL_MARKDOWN_DEMO = `## MÓDULO I: FARMACOLOGÍA BRONCODILATADORA Y ANTIINFLAMATORIA
-
-El manejo del asma bronquial se fundamenta en el control de la inflamación crónica de la vía aérea y la reversión del broncoespasmo agudo.
-
-### A. Grupos Farmacológicos Principales
-
-| Grupo Farmacológico | Fármacos Clave | Mecanismo de Acción | Efectos Adversos (RAM) y Datos Clave |
-| :--- | :--- | :--- | :--- |
-| **$\\beta_2$-Agonistas** (Broncodilatador #1) | • **SABA (Rescate):** Salbutamol, Fenoterol.<br>• **LABA (Control):** Salmeterol, Formoterol. | Estimulan receptor $\\beta_2$ (proteína $\\text{G}_s$) $\\rightarrow$ aumentan el $\\text{AMPc}$ intracelular $\\rightarrow$ relajación muscular. | • **Hipokalemia** (entrada de $\\text{K}^+$ a la célula).<br>• **Hiperglucemia** y temblor fino.<br>• Toxicidad: **Taquicardia / arritmias**. |
-| **Antimuscarínicos** (2.º Broncodilatador) | • **SAMA:** Bromuro de ipratropio.<br>• **LAMA:** Tiotropio. | Bloquean receptores muscarínicos ($\\text{M}_3$) disminuyendo la acción de la **acetilcolina**. | • **Sequedad de boca** (xerostomía).<br>• Taquicardia. |
-| **Corticoides Inhalados (ICS)** | **Beclometasona**, **Fluticasona**, **Budesonida**. | Antiinflamatorio potente; reduce edema e hiperreactividad. | **Piedra angular del tratamiento crónico.** Se indica en **TODOS** los pacientes desde la primera crisis. |
-| **Antileucotrienos** | **Montelukast**. | Antagonista de receptores de leucotrienos. | Ideal en **fenotipo hipersensible/alérgico** (especialmente niños) para reducir dosis de corticoides. |
-| **Metilxantinas** | Teofilina (VO), Aminofilina (EV). | **Inhiben la fosfodiesterasa** $\\rightarrow$ aumentan el $\\text{AMPc}$. | Estrecho margen terapéutico (arritmias, convulsiones). Uso de reserva. |
-
-### B. Clasificación GINA del Asma Crónica
-
-| Clasificación Crónica | Síntomas Diurnos | Síntomas Nocturnos | Función Pulmonar ($\\text{VEF}_1$) |
-| :--- | :--- | :--- | :--- |
-| **Intermitente** | $< 1\\text{ vez/semana}$ | $\\le 2\\text{ veces/mes}$ | $\\text{VEF}_1 > 80\\%$ |
-| **Persistente Leve** | $\\ge 1\\text{ vez/semana}$, pero $< 1\\text{ vez/día}$ | $> 2\\text{ veces/mes}$ ($3 - 4\\text{ veces/mes}$) | $\\text{VEF}_1 > 80\\%$ |
-| **Persistente Moderada** | **Diarios** (todos los días, no continuo) | $> 1\\text{ vez/semana}$ | $\\text{VEF}_1\\ 60\\% - 80\\%$ |
-| **Persistente Severa** | **Continuos** (mañana, tarde y noche) | **Todas las noches** | $\\text{VEF}_1 < 60\\%$ |
-
-> **Perla Clínica:** Nunca utilices LABA en monoterapia en pacientes con asma; siempre deben asociarse a un corticoide inhalado (ICS) para reducir el riesgo de exacerbaciones graves.
-`;
-
-    // ------------------------------------------------------------------------
-    // 3. ALMACENAMIENTO LOCAL EN INDEXEDDB + SINCRONIZACIÓN EN LA NUBE
-    // ------------------------------------------------------------------------
-    const DB_NAME = 'AurixMedicalVaultDB';
-    const DB_STORE = 'aurixStore';
-
-    const AurixDB = {
-      db: null,
-      async init() {
-        return new Promise((resolve) => {
-          if (!window.indexedDB) {
-            resolve(false);
-            return;
-          }
-          const req = indexedDB.open(DB_NAME, 1);
-          req.onupgradeneeded = (e) => {
-            const db = e.target.result;
-            if (!db.objectStoreNames.contains(DB_STORE)) {
-              db.createObjectStore(DB_STORE);
-            }
-          };
-          req.onsuccess = (e) => {
-            this.db = e.target.result;
-            resolve(true);
-          };
-          req.onerror = () => resolve(false);
-        });
-      },
-      async getKey(key) {
-        if (!this.db) return null;
-        return new Promise((resolve) => {
-          const tx = this.db.transaction(DB_STORE, 'readonly');
-          const store = tx.objectStore(DB_STORE);
-          const getReq = store.get(key);
-          getReq.onsuccess = () => resolve(getReq.result ?? null);
-          getReq.onerror = () => resolve(null);
-        });
-      },
-      async setKey(key, value) {
-        if (!this.db) return false;
-        return new Promise((resolve) => {
-          const tx = this.db.transaction(DB_STORE, 'readwrite');
-          const store = tx.objectStore(DB_STORE);
-          store.put(value, key);
-          tx.oncomplete = () => resolve(true);
-          tx.onerror = () => resolve(false);
-        });
-      },
-      async load() {
-        return await this.getKey('folders');
-      },
-      async save(foldersData) {
-        return await this.setKey('folders', foldersData);
-      }
-    };
-
-    // Controlador de Sincronización Multi-Dispositivo (Nube Automática + GitHub Gist)
+    // Controlador de Sincronización Multi-Dispositivo (Gist Único + Cada 1 Hora con ETag)
     const CloudSync = {
       db: null,
       auth: null,
@@ -2537,238 +2415,329 @@ El manejo del asma bronquial se fundamenta en el control de la inflamación cró
       mode: 'offline', // 'cloud' | 'github' | 'offline'
       githubToken: '',
       githubGistId: '',
+      lastGistEtag: '',
+      lastPullCheckAt: 0,
       unsubFolders: null,
       unsubChapters: null,
       remoteFoldersMap: new Map(),
       remoteChaptersMap: new Map(),
       isApplyingRemote: false,
+      githubPollTimer: null,
+      ONE_HOUR_MS: 60 * 60 * 1000,
+
+      getLatestTimestamp(foldersList) {
+        let maxTs = 0;
+        (foldersList || []).forEach((f) => {
+          (f.chapters || []).forEach((c) => {
+            if (c.id === 'chap-asma-demo') return;
+            const t = c.updatedAt ? Date.parse(c.updatedAt) : 0;
+            if (!Number.isNaN(t) && t > maxTs) maxTs = t;
+          });
+        });
+        return maxTs;
+      },
+
+      isOnlyDemoContent(foldersList) {
+        return (
+          Array.isArray(foldersList) &&
+          foldersList.length === 1 &&
+          foldersList[0]?.id === 'folder-neumo-demo' &&
+          foldersList[0]?.chapters?.length === 1 &&
+          foldersList[0]?.chapters[0]?.id === 'chap-asma-demo'
+        );
+      },
+
+      mergeFoldersSafely(localFolders, remoteFolders) {
+        const mergedMap = new Map();
+        (remoteFolders || []).forEach((rf) => {
+          mergedMap.set(rf.id, {
+            ...rf,
+            chapters: [...(rf.chapters || [])]
+          });
+        });
+
+        (localFolders || []).forEach((lf) => {
+          if (lf.id === 'folder-neumo-demo' && mergedMap.size > 0 && !mergedMap.has('folder-neumo-demo')) {
+            return;
+          }
+          if (!mergedMap.has(lf.id)) {
+            mergedMap.set(lf.id, {
+              ...lf,
+              chapters: [...(lf.chapters || [])]
+            });
+            return;
+          }
+          const targetFolder = mergedMap.get(lf.id);
+          const chapMap = new Map((targetFolder.chapters || []).map((c) => [c.id, c]));
+          (lf.chapters || []).forEach((lc) => {
+            if (lc.id === 'chap-asma-demo' && chapMap.size > 0 && !chapMap.has('chap-asma-demo')) {
+              return;
+            }
+            const rc = chapMap.get(lc.id);
+            if (!rc) {
+              chapMap.set(lc.id, lc);
+            } else {
+              const lTs = Date.parse(lc.updatedAt || 0) || 0;
+              const rTs = Date.parse(rc.updatedAt || 0) || 0;
+              if (lTs > rTs) {
+                chapMap.set(lc.id, lc);
+              }
+            }
+          });
+          targetFolder.chapters = Array.from(chapMap.values());
+        });
+
+        return Array.from(mergedMap.values());
+      },
 
       updateBadge(text, detail) {
         const badge = $('storage-mode-badge');
-        if (badge) badge.textContent = text;
         const detailEl = $('cloud-status-detail');
+        if (badge) badge.textContent = text;
         if (detailEl && detail) detailEl.textContent = detail;
       },
 
       async init() {
         const savedCode = await AurixDB.getKey('vaultCode');
         if (savedCode) this.vaultCode = savedCode;
-        this.githubToken = (await AurixDB.getKey('githubToken')) || '';
-        this.githubGistId = (await AurixDB.getKey('githubGistId')) || '';
 
-        // 1. Intentar conexión automática con la nube integrada
-        let rawConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
-        if (rawConfig) {
+        const savedToken = await AurixDB.getKey('githubToken');
+        const savedGistId = await AurixDB.getKey('githubGistId');
+        const savedEtag = await AurixDB.getKey('lastGistEtag');
+        if (savedToken) this.githubToken = savedToken;
+        if (savedGistId) this.githubGistId = savedGistId;
+        if (savedEtag) this.lastGistEtag = savedEtag;
+
+        // 1. Si se ejecuta en GitHub Pages o dispositivo propio con Token de GitHub
+        if (this.githubToken) {
+          this.mode = 'github';
+          await this.findOrAdoptGitHubGist(true);
+          this.updateBadge('☁️ GitHub Sync', `Gist único activo (${this.githubGistId || 'nuevo'}) • Sync cada 1 h`);
+          await this.pullFromGitHub(false, true);
+          this.startGitHubPolling();
+          return;
+        }
+
+        // 2. Si existe entorno Firebase embebido
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
           try {
-            const firebaseConfig = typeof rawConfig === 'string' ? JSON.parse(rawConfig) : rawConfig;
-            const app = initializeApp(firebaseConfig);
-            this.auth = getAuth(app);
-            this.db = getFirestore(app);
-
-            // REGLA 3: Autenticar ANTES de cualquier consulta
+            const cfg = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+            const fbApp = initializeApp(cfg);
+            this.auth = getAuth(fbApp);
+            this.db = getFirestore(fbApp);
             if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
               await signInWithCustomToken(this.auth, __initial_auth_token);
             } else {
               await signInAnonymously(this.auth);
             }
             this.user = this.auth.currentUser;
-
-            if (this.user) {
-              this.mode = 'cloud';
-              this.updateBadge('☁️ Sincronizado', `Conectado en tiempo real • Código: ${this.vaultCode}`);
-              this.subscribeRealtime();
-              return;
-            }
+            this.mode = 'cloud';
+            this.updateBadge('☁️ Nube Activa', `Sincronizado en vivo • Código: ${this.vaultCode}`);
+            this.subscribeRealtime();
+            return;
           } catch (err) {
-            console.error('Error iniciando sincronización en la nube:', err);
+            console.warn('Fallback a modo local:', err);
           }
-        }
-
-        // 2. Si está alojado en GitHub Pages con Token configurado, usar GitHub Cloud Sync
-        if (this.githubToken) {
-          this.mode = 'github';
-          this.updateBadge('☁️ GitHub Sync', `Sincronizado con tu cuenta de GitHub • Código: ${this.vaultCode}`);
-          await this.pullFromGitHub();
-          return;
         }
 
         // 3. Modo local listo para vincular
         this.mode = 'offline';
-        this.updateBadge('☁️ Conectar Nube', 'Guardado en este dispositivo. Haz clic en "Vincular" o conecta tu token de GitHub para sincronizar tus 3 dispositivos.');
+        this.updateBadge('💾 Local', 'Guardado en este dispositivo. Pulsa "☁️ Sincronizar" para conectar tu GitHub.');
       },
 
       subscribeRealtime() {
-        if (!this.db || !this.user) return;
+        if (this.mode !== 'cloud' || !this.db || !this.user) return;
         if (this.unsubFolders) this.unsubFolders();
         if (this.unsubChapters) this.unsubChapters();
 
-        // REGLA 1 y REGLA 2: Ruta estricta /artifacts/{appId}/public/data/{col} sin orderBy/where
-        const foldersCol = collection(this.db, 'artifacts', this.appId, 'public', 'data', 'aurix_folders');
-        const chaptersCol = collection(this.db, 'artifacts', this.appId, 'public', 'data', 'aurix_chapters');
+        const foldersCol = collection(this.db, 'artifacts', this.appId, 'public', 'data', `aurix_${this.vaultCode}_folders`);
+        const chaptersCol = collection(this.db, 'artifacts', this.appId, 'public', 'data', `aurix_${this.vaultCode}_chapters`);
 
-        this.unsubFolders = onSnapshot(
-          foldersCol,
-          (snapshot) => {
-            this.remoteFoldersMap.clear();
-            snapshot.forEach((docSnap) => {
-              const data = docSnap.data();
-              if (data && data.vaultCode === this.vaultCode) {
-                this.remoteFoldersMap.set(docSnap.id, { id: docSnap.id, ...data });
+        const rebuildFromRemote = async () => {
+          if (this.remoteFoldersMap.size === 0) return;
+          const rebuilt = [];
+          this.remoteFoldersMap.forEach((fData, fId) => {
+            const chaps = [];
+            this.remoteChaptersMap.forEach((cData, cId) => {
+              if (cData.folderId === fId) {
+                chaps.push({ ...cData, id: cId });
               }
             });
-            this.rebuildFromRemote();
-          },
-          (err) => {
-            console.error('Error en escucha de carpetas:', err);
-            this.updateBadge('⚠️ Reconectando', 'Error temporal de red al sincronizar carpetas.');
-          }
-        );
+            chaps.sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
+            rebuilt.push({ ...fData, id: fId, chapters: chaps });
+          });
+          rebuilt.sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0));
 
-        this.unsubChapters = onSnapshot(
-          chaptersCol,
-          (snapshot) => {
-            this.remoteChaptersMap.clear();
-            snapshot.forEach((docSnap) => {
-              const data = docSnap.data();
-              if (data && data.vaultCode === this.vaultCode) {
-                this.remoteChaptersMap.set(docSnap.id, { id: docSnap.id, ...data });
-              }
-            });
-            this.rebuildFromRemote();
-          },
-          (err) => {
-            console.error('Error en escucha de capítulos:', err);
+          this.isApplyingRemote = true;
+          appState.folders = rebuilt;
+          if (!appState.folders.some((f) => f.id === appState.selectedFolderId)) {
+            appState.selectedFolderId = rebuilt[0]?.id || null;
           }
-        );
+          const activeF = getActiveFolder();
+          if (activeF && !activeF.chapters.some((c) => c.id === appState.selectedChapterId)) {
+            appState.selectedChapterId = activeF.chapters[0]?.id || null;
+          }
+          await AurixDB.save(appState.folders);
+          renderAll();
+          this.isApplyingRemote = false;
+        };
+
+        this.unsubFolders = onSnapshot(foldersCol, (snap) => {
+          this.remoteFoldersMap.clear();
+          snap.forEach((d) => this.remoteFoldersMap.set(d.id, d.data()));
+          if (this.remoteFoldersMap.size > 0) rebuildFromRemote();
+        });
+
+        this.unsubChapters = onSnapshot(chaptersCol, (snap) => {
+          this.remoteChaptersMap.clear();
+          snap.forEach((d) => this.remoteChaptersMap.set(d.id, d.data()));
+          if (this.remoteFoldersMap.size > 0) rebuildFromRemote();
+        });
       },
 
-      async rebuildFromRemote() {
-        if (this.remoteFoldersMap.size === 0) return;
+      async findOrAdoptGitHubGist(forceSearch = false) {
+        if (!this.githubToken) return '';
+        if (this.githubGistId && !forceSearch) return this.githubGistId;
 
-        const mergedFolders = Array.from(this.remoteFoldersMap.values())
-          .sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0))
-          .map((f) => {
-            const folderChaps = Array.from(this.remoteChaptersMap.values())
-              .filter((c) => c.folderId === f.id)
-              .sort((a, b) => (a.orderIndex ?? 0) - (b.orderIndex ?? 0))
-              .map((c) => ({
-                id: c.id,
-                title: stripAudioTimestamps(c.title || 'Sin título'),
-                updatedAt: c.updatedAt || new Date().toISOString(),
-                ocrText: c.ocrText || '',
-                drawingDataUrl: c.drawingDataUrl || '',
-                content: cleanStoredHtmlTimestamps(c.content || '')
-              }));
+        try {
+          const res = await fetch('https://api.github.com/gists?per_page=100', {
+            cache: 'no-store',
+            headers: {
+              Authorization: `Bearer ${this.githubToken}`,
+              Accept: 'application/vnd.github+json'
+            }
+          });
+          if (!res.ok) return this.githubGistId || '';
+          const gists = await res.json();
+          const exactFile = `aurix_vault_${this.vaultCode}.json`;
 
-            return {
-              id: f.id,
-              name: f.name || 'Carpeta',
-              chapters: folderChaps
-            };
+          // Buscar TODOS los Gists de Aurix en esta cuenta (por nombre de archivo o descripción)
+          const aurixGists = (gists || []).filter((g) => {
+            const fileNames = Object.keys(g.files || {});
+            const hasExact = fileNames.includes(exactFile);
+            const hasAnyAurixFile = fileNames.some((fn) => fn.startsWith('aurix_vault_') && fn.endsWith('.json'));
+            const hasAurixDesc = (g.description || '').startsWith('Aurix Bóveda Médica');
+            return hasExact || hasAnyAurixFile || hasAurixDesc;
           });
 
-        this.isApplyingRemote = true;
-        appState.folders = mergedFolders;
-        if (!appState.folders.some((f) => f.id === appState.selectedFolderId)) {
-          appState.selectedFolderId = appState.folders[0]?.id || null;
+          if (aurixGists.length > 0) {
+            // Priorizar el Gist más recientemente actualizado para unificar celular y laptop
+            aurixGists.sort((a, b) => Date.parse(b.updated_at || 0) - Date.parse(a.updated_at || 0));
+            const canonicalGist = aurixGists[0];
+            if (canonicalGist.id && canonicalGist.id !== this.githubGistId) {
+              this.githubGistId = canonicalGist.id;
+              this.lastGistEtag = '';
+              await AurixDB.setKey('githubGistId', canonicalGist.id);
+              await AurixDB.setKey('lastGistEtag', '');
+              const gistInp = $('input-github-gist-id');
+              if (gistInp) gistInp.value = canonicalGist.id;
+            }
+            return this.githubGistId;
+          }
+        } catch (err) {
+          console.error('Error buscando Gist único en GitHub:', err);
         }
-        const activeF = getActiveFolder();
-        if (activeF && !activeF.chapters.some((c) => c.id === appState.selectedChapterId)) {
-          appState.selectedChapterId = activeF.chapters[0]?.id || null;
-        }
+        return this.githubGistId || '';
+      },
 
-        await AurixDB.save(appState.folders);
+      startGitHubPolling() {
+        if (this.githubPollTimer) clearInterval(this.githubPollTimer);
 
-        // No interrumpir el cursor si el usuario está escribiendo activamente en este instante
-        const activeEl = document.activeElement;
-        const isTypingInEditor = activeEl && (activeEl.id === 'doc-editor-body' || activeEl.id === 'doc-title-h1' || activeEl.hasAttribute('data-unified-cid'));
-        if (!isTypingInEditor) {
-          renderAll();
-        } else {
-          renderLeftSidebar();
+        // Sincronización programada cada 1 hora (3,600,000 ms) usando ETag ligero
+        this.githubPollTimer = setInterval(() => {
+          if (this.mode === 'github' && this.githubToken) {
+            this.pullFromGitHub(true, false);
+          }
+        }, this.ONE_HOUR_MS);
+
+        // Sincronizar también al volver a la pestaña/app (con enfriamiento de 45s para ahorrar batería)
+        if (!this._focusListenerAttached) {
+          this._focusListenerAttached = true;
+          const onResumeApp = () => {
+            if (this.mode === 'github' && this.githubToken && document.visibilityState === 'visible') {
+              const now = Date.now();
+              if (now - this.lastPullCheckAt > 45000) {
+                this.pullFromGitHub(true, false);
+              }
+            }
+          };
+          window.addEventListener('focus', onResumeApp);
+          document.addEventListener('visibilitychange', onResumeApp);
         }
-        this.isApplyingRemote = false;
-        this.updateBadge('☁️ Sincronizado', `Sincronizado en tiempo real • Código: ${this.vaultCode}`);
       },
 
       async pushAllToCloud() {
         if (this.isApplyingRemote) return;
-
-        if (this.mode === 'cloud' && this.db && this.user) {
-          this.updateBadge('🔄 Guardando...', `Sincronizando cambios (${this.vaultCode})...`);
-          try {
-            const promises = [];
-            appState.folders.forEach((folder, fIdx) => {
-              const fRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'aurix_folders', folder.id);
-              promises.push(
-                setDoc(fRef, {
-                  vaultCode: this.vaultCode,
-                  name: folder.name,
-                  orderIndex: fIdx,
-                  updatedAt: new Date().toISOString()
-                })
-              );
-
-              (folder.chapters || []).forEach((chap, cIdx) => {
-                const cRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'aurix_chapters', chap.id);
-                // Proteger límite de tamaño de documento en la nube (< 920 KB)
-                let safeContent = chap.content || '';
-                let safeDrawing = chap.drawingDataUrl || '';
-                if (new Blob([safeContent + safeDrawing]).size > 920000) {
-                  safeDrawing = '';
-                }
-                promises.push(
-                  setDoc(cRef, {
-                    vaultCode: this.vaultCode,
-                    folderId: folder.id,
-                    title: chap.title,
-                    content: safeContent,
-                    ocrText: chap.ocrText || '',
-                    drawingDataUrl: safeDrawing,
-                    orderIndex: cIdx,
-                    updatedAt: chap.updatedAt || new Date().toISOString()
-                  })
-                );
-              });
-            });
-            await Promise.all(promises);
-            this.updateBadge('☁️ Sincronizado', `Todos tus cambios están en la nube • Código: ${this.vaultCode}`);
-          } catch (err) {
-            console.error('Error subiendo cambios a la nube:', err);
-            this.updateBadge('⚠️ Error Nube', 'No se pudo subir un cambio. Verifica tu conexión.');
-          }
-          return;
-        }
-
         if (this.mode === 'github' && this.githubToken) {
           await this.pushToGitHub();
+          return;
+        }
+        if (this.mode !== 'cloud' || !this.db || !this.user) return;
+
+        try {
+          for (let fIdx = 0; fIdx < appState.folders.length; fIdx++) {
+            const folder = appState.folders[fIdx];
+            const fRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', `aurix_${this.vaultCode}_folders`, folder.id);
+            await setDoc(fRef, {
+              name: folder.name,
+              orderIndex: fIdx,
+              updatedAt: new Date().toISOString()
+            });
+
+            for (let cIdx = 0; cIdx < (folder.chapters || []).length; cIdx++) {
+              const chap = folder.chapters[cIdx];
+              const cRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', `aurix_${this.vaultCode}_chapters`, chap.id);
+              await setDoc(cRef, {
+                folderId: folder.id,
+                title: chap.title,
+                content: chap.content || '',
+                ocrText: chap.ocrText || '',
+                drawingDataUrl: chap.drawingDataUrl || '',
+                orderIndex: cIdx,
+                updatedAt: chap.updatedAt || new Date().toISOString()
+              });
+            }
+          }
+        } catch (err) {
+          console.error('Error sincronizando con nube:', err);
         }
       },
 
       async deleteCloudFolder(folder) {
         if (this.mode !== 'cloud' || !this.db || !this.user || !folder) return;
         try {
-          await deleteDoc(doc(this.db, 'artifacts', this.appId, 'public', 'data', 'aurix_folders', folder.id));
+          await deleteDoc(doc(this.db, 'artifacts', this.appId, 'public', 'data', `aurix_${this.vaultCode}_folders`, folder.id));
           for (const chap of folder.chapters || []) {
-            await deleteDoc(doc(this.db, 'artifacts', this.appId, 'public', 'data', 'aurix_chapters', chap.id));
+            await deleteDoc(doc(this.db, 'artifacts', this.appId, 'public', 'data', `aurix_${this.vaultCode}_chapters`, chap.id));
           }
         } catch (err) {
-          console.error('Error eliminando carpeta en la nube:', err);
+          console.error(err);
         }
       },
 
       async deleteCloudChapter(chapterId) {
         if (this.mode !== 'cloud' || !this.db || !this.user || !chapterId) return;
         try {
-          await deleteDoc(doc(this.db, 'artifacts', this.appId, 'public', 'data', 'aurix_chapters', chapterId));
+          await deleteDoc(doc(this.db, 'artifacts', this.appId, 'public', 'data', `aurix_${this.vaultCode}_chapters`, chapterId));
         } catch (err) {
-          console.error('Error eliminando capítulo en la nube:', err);
+          console.error(err);
         }
       },
 
       async pushToGitHub() {
         if (!this.githubToken) return;
-        this.updateBadge('🔄 GitHub...', 'Subiendo bóveda a GitHub...');
+        this.updateBadge('🔄 GitHub...', 'Verificando y guardando en tu Gist único...');
+
+        // Garantizar siempre que usamos el mismo Gist ID en celular, tablet y laptop
+        if (!this.githubGistId) {
+          await this.findOrAdoptGitHubGist(true);
+        }
+
+        // Antes de subir, traer y fusionar cambios remotos si el Gist ya existe para nunca pisar avances
+        if (this.githubGistId) {
+          await this.pullFromGitHub(true, true);
+        }
+
         const payload = {
           description: `Aurix Bóveda Médica (${this.vaultCode})`,
           public: false,
@@ -2786,6 +2755,7 @@ El manejo del asma bronquial se fundamenta en el control de la inflamación cró
           const method = this.githubGistId ? 'PATCH' : 'POST';
           const res = await fetch(url, {
             method,
+            cache: 'no-store',
             headers: {
               Authorization: `Bearer ${this.githubToken}`,
               'Content-Type': 'application/json',
@@ -2794,6 +2764,13 @@ El manejo del asma bronquial se fundamenta en el control de la inflamación cró
             body: JSON.stringify(payload)
           });
           if (!res.ok) throw new Error('Error de autenticación con GitHub');
+
+          const newEtag = res.headers.get('ETag');
+          if (newEtag) {
+            this.lastGistEtag = newEtag;
+            await AurixDB.setKey('lastGistEtag', newEtag);
+          }
+
           const data = await res.json();
           if (data.id && data.id !== this.githubGistId) {
             this.githubGistId = data.id;
@@ -2801,40 +2778,103 @@ El manejo del asma bronquial se fundamenta en el control de la inflamación cró
             const gistInp = $('input-github-gist-id');
             if (gistInp) gistInp.value = data.id;
           }
-          this.updateBadge('☁️ GitHub Sync', `Guardado en GitHub • Gist ID: ${this.githubGistId}`);
+          const horaSync = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+          this.updateBadge('☁️ GitHub Sync', `Guardado (${horaSync}) • Gist único: ${this.githubGistId}`);
         } catch (err) {
           console.error(err);
           this.updateBadge('⚠️ Error GitHub', 'Verifica tu Token de GitHub en Sincronizar.');
         }
       },
 
-      async pullFromGitHub() {
-        if (!this.githubToken || !this.githubGistId) return;
-        this.updateBadge('🔄 GitHub...', 'Descargando últimos cambios desde GitHub...');
+      async pullFromGitHub(silent = false, bypassEtag = false) {
+        if (!this.githubToken) return;
+        this.lastPullCheckAt = Date.now();
+
+        if (!this.githubGistId) {
+          await this.findOrAdoptGitHubGist(true);
+        }
+        if (!this.githubGistId) return;
+
+        if (!silent) {
+          this.updateBadge('🔄 GitHub...', 'Buscando últimos cambios en GitHub...');
+        }
+
         try {
+          const headers = {
+            Authorization: `Bearer ${this.githubToken}`,
+            Accept: 'application/vnd.github+json'
+          };
+          if (!bypassEtag && this.lastGistEtag) {
+            headers['If-None-Match'] = this.lastGistEtag;
+          }
+
           const res = await fetch(`https://api.github.com/gists/${this.githubGistId}`, {
-            headers: {
-              Authorization: `Bearer ${this.githubToken}`,
-              Accept: 'application/vnd.github+json'
-            }
+            cache: 'no-store',
+            headers
           });
+
+          // 304 Not Modified: sin cambios en otros dispositivos (0 KB descargados)
+          if (res.status === 304) {
+            const horaCheck = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+            this.updateBadge('☁️ GitHub Sync', `Al día (${horaCheck}) • Gist único: ${this.githubGistId}`);
+            return;
+          }
+
           if (!res.ok) throw new Error('No se pudo leer el Gist');
+
+          const freshEtag = res.headers.get('ETag');
+          if (freshEtag) {
+            this.lastGistEtag = freshEtag;
+            await AurixDB.setKey('lastGistEtag', freshEtag);
+          }
+
           const data = await res.json();
-          const fileKey = Object.keys(data.files || {}).find((k) => k.endsWith('.json'));
+          const fileKey =
+            Object.keys(data.files || {}).find((k) => k === `aurix_vault_${this.vaultCode}.json`) ||
+            Object.keys(data.files || {}).find((k) => k.endsWith('.json'));
+
           if (fileKey && data.files[fileKey]?.content) {
             const parsed = JSON.parse(data.files[fileKey].content);
             if (Array.isArray(parsed) && parsed.length > 0) {
-              appState.folders = parsed;
-              appState.selectedFolderId = parsed[0]?.id || null;
-              appState.selectedChapterId = parsed[0]?.chapters[0]?.id || null;
-              await AurixDB.save(appState.folders);
-              renderAll();
+              const remoteTs = this.getLatestTimestamp(parsed);
+              const localTs = this.getLatestTimestamp(appState.folders);
+              const onlyDemoLocally = this.isOnlyDemoContent(appState.folders);
+
+              if (remoteTs > localTs || (onlyDemoLocally && !this.isOnlyDemoContent(parsed))) {
+                appState.folders = onlyDemoLocally ? parsed : this.mergeFoldersSafely(appState.folders, parsed);
+                if (!appState.folders.some((f) => f.id === appState.selectedFolderId)) {
+                  appState.selectedFolderId = appState.folders[0]?.id || null;
+                }
+                const activeF = getActiveFolder();
+                if (activeF && !activeF.chapters.some((c) => c.id === appState.selectedChapterId)) {
+                  appState.selectedChapterId = activeF.chapters[0]?.id || null;
+                }
+                await AurixDB.save(appState.folders);
+
+                const activeEl = document.activeElement;
+                const isTyping =
+                  activeEl &&
+                  (activeEl.id === 'doc-editor-body' ||
+                    activeEl.id === 'doc-title-h1' ||
+                    activeEl.hasAttribute('data-unified-cid'));
+                if (!isTyping) {
+                  renderAll();
+                } else {
+                  renderLeftSidebar();
+                }
+                if (silent && !bypassEtag) {
+                  showToast('Cambios recibidos desde otro dispositivo');
+                }
+              }
             }
           }
-          this.updateBadge('☁️ GitHub Sync', `Sincronizado con GitHub • Gist ID: ${this.githubGistId}`);
+          const horaSync = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+          this.updateBadge('☁️ GitHub Sync', `Sincronizado (${horaSync}) • Gist único: ${this.githubGistId}`);
         } catch (err) {
           console.error(err);
-          this.updateBadge('⚠️ Error GitHub', 'No se pudo descargar desde GitHub.');
+          if (!silent) {
+            this.updateBadge('⚠️ Error GitHub', 'No se pudo descargar desde GitHub.');
+          }
         }
       }
     };
@@ -2915,7 +2955,7 @@ El manejo del asma bronquial se fundamenta en el control de la inflamación cró
       saveTimer = setTimeout(async () => {
         await AurixDB.save(appState.folders);
         await CloudSync.pushAllToCloud();
-      }, 450);
+      }, 2000);
     }
 
     // ------------------------------------------------------------------------
@@ -5338,29 +5378,41 @@ El manejo del asma bronquial se fundamenta en el control de la inflamación cró
 
       $('btn-save-github-sync').addEventListener('click', async () => {
         const token = $('input-github-token').value.trim();
-        const gistId = $('input-github-gist-id').value.trim();
+        const manualGistId = $('input-github-gist-id').value.trim();
         CloudSync.githubToken = token;
-        CloudSync.githubGistId = gistId;
+        CloudSync.lastGistEtag = '';
         await AurixDB.setKey('githubToken', token);
-        await AurixDB.setKey('githubGistId', gistId);
+        await AurixDB.setKey('lastGistEtag', '');
 
         if (token) {
           CloudSync.mode = 'github';
-          if (gistId) {
-            await CloudSync.pullFromGitHub();
+          // Si no se escribió un ID manual, localizar automáticamente el Gist único existente en la cuenta
+          if (manualGistId) {
+            CloudSync.githubGistId = manualGistId;
+            await AurixDB.setKey('githubGistId', manualGistId);
           } else {
-            await CloudSync.pushToGitHub();
+            CloudSync.githubGistId = '';
+            await CloudSync.findOrAdoptGitHubGist(true);
           }
-          showToast('Sincronización con tu nube de GitHub activada');
+
+          await CloudSync.pullFromGitHub(false, true);
+          await CloudSync.pushToGitHub();
+          CloudSync.startGitHubPolling();
+          showToast(`Conectado al Gist único: ${CloudSync.githubGistId}`);
         } else {
+          CloudSync.githubGistId = '';
+          await AurixDB.setKey('githubGistId', '');
           showToast('Token eliminado');
         }
       });
 
       $('btn-force-sync-now').addEventListener('click', async () => {
-        await CloudSync.pushAllToCloud();
-        if (CloudSync.mode === 'github' && CloudSync.githubGistId) {
-          await CloudSync.pullFromGitHub();
+        if (CloudSync.mode === 'github' && CloudSync.githubToken) {
+          await CloudSync.findOrAdoptGitHubGist(true);
+          await CloudSync.pullFromGitHub(false, true);
+          await CloudSync.pushToGitHub();
+        } else {
+          await CloudSync.pushAllToCloud();
         }
         showToast('Sincronización completada');
       });
