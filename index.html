@@ -2405,6 +2405,177 @@
             </div>
           </div>
         </div>
+      </div>
+
+      <div class="modal-foot">
+        <button type="button" id="btn-force-sync-now" class="btn-modal-cancel">🔄 Sincronizar ahora</button>
+        <button type="button" class="btn-modal-save" data-close-modal="modal-cloud-sync">Listo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contenedor de Notificaciones Toast -->
+  <div id="toast-stack" class="toast-stack"></div>
+
+  <!-- ========================================================================
+       LÓGICA COMPLETA DE AURIX (INDEXEDDB + LATEX + TABLAS + OCR + LÁPIZ + SYNC)
+       ======================================================================== -->
+  <script type="module">
+    let initializeApp, getAuth, signInAnonymously, signInWithCustomToken;
+    let getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot;
+
+    // ------------------------------------------------------------------------
+    // 1. PALETAS DE 4 COLORES DE RESALTO Y 4 COLORES DE LETRA
+    // ------------------------------------------------------------------------
+    const HIGHLIGHT_4 = [
+      { id: 'amber', name: 'Ámbar Suave (Clave)', hex: '#FDE68A', border: '#D97706' },
+      { id: 'rose', name: 'Rosa Pétalo (Clínica)', hex: '#FAD1D8', border: '#8C4A56' },
+      { id: 'sage', name: 'Verde Salvia (Perla)', hex: '#D1FAE5', border: '#059669' },
+      { id: 'sand', name: 'Arena Cálida (Nota)', hex: '#E7E0D8', border: '#76665D' }
+    ];
+
+    const TEXT_COLORS_4 = [
+      { id: 'espresso', name: 'Marrón Espresso', value: '#2C1E16' },
+      { id: 'terracotta', name: 'Rosa Terracota', value: '#8C4A56' },
+      { id: 'forest', name: 'Verde Bosque', value: '#2F5D46' },
+      { id: 'slate', name: 'Gris Pizarra', value: '#4B5563' }
+    ];
+
+    const INITIAL_MARKDOWN_DEMO = `
+## MÓDULO I: BRONCODILATADORES Y CONTROLADORES EN ASMA
+
+Clasificación terapéutica según mecanismo de acción y perfil clínico de seguridad.
+
+### 1. Grupos Farmacológicos Principales
+
+| Grupo Farmacológico | Fármacos Clave | Mecanismo de Acción | Efectos Adversos (RAM) y Datos Clave |
+| :--- | :--- | :--- | :--- |
+| **$\\beta_2$-Agonistas** *(Broncodilatador #1)* | • **SABA (Rescate):** Salbutamol, Fenoterol.<br>• **LABA (Control):** Salmeterol, Formoterol. | Estimulan receptor $\\beta_2$ (proteína $\\text{G}_s$) $\\rightarrow$ aumentan el $\\text{AMPc}$ intracelular $\\rightarrow$ relajación muscular. | • **Hipokalemia** (entrada de $\\text{K}^+$ a la célula).<br>• **Hiperglucemia** y temblor fino.<br>• Toxicidad: **Taquicardia / arritmias**. |
+| **Antimuscarínicos** *(2.º Broncodilatador)* | • **SAMA:** Bromuro de ipratropio.<br>• **LAMA:** Tiotropio. | Bloquean receptores muscarínicos ($\\text{M}_3$) disminuyendo la acción de la **acetilcolina**. | • **Sequedad de boca** (xerostomía).<br>• Taquicardia. |
+| **Corticoides Inhalados (ICS)** | **Beclometasona**, **Fluticasona**, **Budesonida**. | Antiinflamatorio potente; reduce edema e hiperreactividad bronquial. | **Piedra angular del tratamiento crónico.** Se indica en **TODOS** los pacientes desde la primera crisis. |
+
+### 2. Clasificación GINA del Asma Crónica
+
+| Clasificación Crónica | Síntomas Diurnos | Síntomas Nocturnos | Función Pulmonar ($\\text{VEF}_1$ / PEF) |
+| :--- | :--- | :--- | :--- |
+| **Intermitente** | $< 1\\text{ vez/semana}$ | $\\le 2\\text{ veces/mes}$ | $\\text{VEF}_1 > 80\\%$ |
+| **Persistente Leve** | $\\ge 1\\text{ vez/semana}$, pero $< 1\\text{ vez/día}$ | $> 2\\text{ veces/mes}$ | $\\text{VEF}_1 > 80\\%$ |
+| **Persistente Moderada** | **Diarios** (no continuos) | $> 1\\text{ vez/semana}$ | $\\text{VEF}_1\\ 60\\% - 80\\%$ |
+| **Persistente Severa** | **Continuos** | **Todas las noches** | $\\text{VEF}_1 < 60\\%$ |
+
+> **Perla Clínica:** En crisis asmática severa, la aparición de **tórax silente** o normocapnia ($\\text{PaCO}_2$ normal o elevada) indica agotamiento muscular inminente.
+`;
+
+    // ------------------------------------------------------------------------
+    // 2. MOTOR DE ALMACENAMIENTO LOCAL ILIMITADO (INDEXEDDB + RESPALDO)
+    // ------------------------------------------------------------------------
+    const AurixDB = {
+      db: null,
+      dbName: 'AurixMedicalVaultDB',
+      version: 1,
+
+      async init() {
+        if (this.db) return this.db;
+        return new Promise((resolve) => {
+          try {
+            const req = indexedDB.open(this.dbName, this.version);
+            req.onupgradeneeded = (e) => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains('vault')) {
+                db.createObjectStore('vault');
+              }
+              if (!db.objectStoreNames.contains('settings')) {
+                db.createObjectStore('settings');
+              }
+            };
+            req.onsuccess = (e) => {
+              this.db = e.target.result;
+              resolve(this.db);
+            };
+            req.onerror = () => {
+              this.db = null;
+              resolve(null);
+            };
+          } catch (err) {
+            this.db = null;
+            resolve(null);
+          }
+        });
+      },
+
+      async load() {
+        if (!this.db) {
+          try {
+            const raw = localStorage.getItem('aurix_fallback_folders');
+            return raw ? JSON.parse(raw) : null;
+          } catch (e) {
+            return null;
+          }
+        }
+        return new Promise((resolve) => {
+          try {
+            const tx = this.db.transaction('vault', 'readonly');
+            const req = tx.objectStore('vault').get('folders');
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          } catch (e) {
+            resolve(null);
+          }
+        });
+      },
+
+      async save(foldersData) {
+        try {
+          localStorage.setItem('aurix_fallback_folders', JSON.stringify(foldersData));
+        } catch (e) {}
+        if (!this.db) return;
+        return new Promise((resolve) => {
+          try {
+            const tx = this.db.transaction('vault', 'readwrite');
+            tx.objectStore('vault').put(foldersData, 'folders');
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (e) {
+            resolve(false);
+          }
+        });
+      },
+
+      async getKey(key) {
+        if (!this.db) return localStorage.getItem(`aurix_cfg_${key}`) || '';
+        return new Promise((resolve) => {
+          try {
+            const tx = this.db.transaction('settings', 'readonly');
+            const req = tx.objectStore('settings').get(key);
+            req.onsuccess = () => resolve(req.result ?? localStorage.getItem(`aurix_cfg_${key}`) ?? '');
+            req.onerror = () => resolve(localStorage.getItem(`aurix_cfg_${key}`) || '');
+          } catch (e) {
+            resolve(localStorage.getItem(`aurix_cfg_${key}`) || '');
+          }
+        });
+      },
+
+      async setKey(key, val) {
+        try {
+          localStorage.setItem(`aurix_cfg_${key}`, val || '');
+        } catch (e) {}
+        if (!this.db) return;
+        return new Promise((resolve) => {
+          try {
+            const tx = this.db.transaction('settings', 'readwrite');
+            tx.objectStore('settings').put(val, key);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (e) {
+            resolve(false);
+          }
+        });
+      }
+    };
+
+    // ------------------------------------------------------------------------
+    // 3. SINCRONIZACIÓN MULTI-DISPOSITIVO (GIST ÚNICO + CADA 1 HORA CON ETAG)
+    // ------------------------------------------------------------------------
     // Controlador de Sincronización Multi-Dispositivo (Gist Único + Cada 1 Hora con ETag)
     const CloudSync = {
       db: null,
