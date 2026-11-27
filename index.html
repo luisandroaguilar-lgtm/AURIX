@@ -1935,7 +1935,7 @@
           <span class="brand-name">Aurix</span>
           <button id="storage-mode-badge" class="db-pill" style="cursor:pointer;" title="Configurar sincronización entre celular, tablet y laptop">☁️ Nube</button>
         </div>
-        <div class="brand-sub">Bóveda de estudio médico • v2.4</div>
+        <div class="brand-sub">Bóveda de estudio médico • v2.5</div>
       </div>
     </div>
 
@@ -3031,21 +3031,26 @@ El **Asma Bronquial** es una enfermedad inflamatoria crónica de las vías aére
           let changed = false;
 
           remoteFolders.forEach(remFolder => {
-            const locFolder = appState.folders.find(f => f.id === remFolder.id || f.name === remFolder.name);
+            const locFolder = appState.folders.find(
+              f => f.id === remFolder.id || f.name.trim().toLowerCase() === (remFolder.name || '').trim().toLowerCase()
+            );
             if (!locFolder) {
               appState.folders.push(remFolder);
               changed = true;
             } else {
               (remFolder.chapters || []).forEach(remChap => {
-                const locChap = locFolder.chapters.find(c => c.id === remChap.id);
+                const locChap = locFolder.chapters.find(
+                  c => c.id === remChap.id || c.title.trim().toLowerCase() === (remChap.title || '').trim().toLowerCase()
+                );
                 if (!locChap) {
                   locFolder.chapters.push(remChap);
                   changed = true;
                 } else {
                   const remTime = new Date(remChap.updatedAt || 0).getTime();
                   const locTime = new Date(locChap.updatedAt || 0).getTime();
-                  if (remTime > locTime) {
-                    Object.assign(locChap, remChap);
+                  if (remTime > locTime + 500) {
+                    const keepId = locChap.id;
+                    Object.assign(locChap, remChap, { id: keepId });
                     changed = true;
                   }
                 }
@@ -3062,7 +3067,7 @@ El **Asma Bronquial** es una enfermedad inflamatoria crónica de las vías aére
           try {
             const gistId = await this.findOrAdoptGitHubGist();
             if (!gistId) {
-              // Primer dispositivo: crear un único Gist privado en GitHub
+              this.isSyncing = false;
               await this.pushToGitHub();
               return;
             }
@@ -3086,7 +3091,15 @@ El **Asma Bronquial** es una enfermedad inflamatoria crónica de las vías aére
             }
 
             if (!res.ok) {
-              this.updateBadge('⚠️ Revisar Token GitHub');
+              if (res.status === 401 || res.status === 403) {
+                this.updateBadge('⚠️ Token inválido o sin permiso gist');
+              } else if (res.status === 404) {
+                this.githubGistId = '';
+                SafeStorage.remove('aurix_github_gist_id');
+                this.updateBadge('☁️ Re-vinculando Gist...');
+              } else {
+                this.updateBadge(`⚠️ Error GitHub (${res.status})`);
+              }
               return;
             }
 
@@ -3102,13 +3115,14 @@ El **Asma Bronquial** es una enfermedad inflamatoria crónica de las vías aére
                 if (hadUpdates) {
                   await AurixDB.save(appState.folders);
                   renderAll();
-                  showToast('☁️ Cambios sincronizados desde otro dispositivo');
+                  showToast('☁️ Cambios fusionados sin conflictos');
                 }
               }
             }
             this.updateBadge(`☁️ GitHub Conectado (${gistId.slice(0, 6)}…)`);
           } catch (err) {
             console.warn('Error en pullFromGitHub:', err);
+            this.updateBadge('⚠️ Sin red (Guardado local)');
           } finally {
             this.isSyncing = false;
           }
@@ -3117,9 +3131,39 @@ El **Asma Bronquial** es una enfermedad inflamatoria crónica de las vías aére
         async pushToGitHub() {
           if (!this.githubToken || this.isSyncing) return;
           this.isSyncing = true;
-          this.updateBadge('☁️ Guardando en GitHub...');
+          this.updateBadge('☁️ Sincronizando...');
           try {
             await this.findOrAdoptGitHubGist();
+
+            // Paso 1: Descargar y fusionar antes de subir para no pisar cambios de la tablet o laptop
+            if (this.githubGistId) {
+              const preRes = await fetch(`https://api.github.com/gists/${this.githubGistId}`, {
+                headers: {
+                  Authorization: `Bearer ${this.githubToken}`,
+                  Accept: 'application/vnd.github+json'
+                },
+                cache: 'no-store'
+              });
+              if (preRes.ok) {
+                const preGist = await preRes.json();
+                const preFile = preGist.files && preGist.files['aurix-vault-data.json'];
+                if (preFile && preFile.content) {
+                  const preParsed = JSON.parse(preFile.content);
+                  if (preParsed && Array.isArray(preParsed.folders)) {
+                    const merged = this.mergeVaultData(preParsed.folders);
+                    if (merged) {
+                      await AurixDB.save(appState.folders);
+                      renderAll();
+                    }
+                  }
+                }
+              } else if (preRes.status === 404) {
+                this.githubGistId = '';
+                SafeStorage.remove('aurix_github_gist_id');
+              }
+            }
+
+            // Paso 2: Subir el estado ya unificado de ambos equipos
             const payload = JSON.stringify({
               vaultCode: this.vaultCode,
               updatedAt: new Date().toISOString(),
@@ -3155,9 +3199,21 @@ El **Asma Bronquial** es una enfermedad inflamatoria crónica de las vías aére
                 const gistInp = $('input-github-gist-id');
                 if (gistInp) gistInp.value = data.id;
               }
+              const newEtag = res.headers.get('ETag');
+              if (newEtag) this.lastEtag = newEtag;
               this.updateBadge(`☁️ GitHub Guardado (${this.githubGistId.slice(0, 6)}…)`);
             } else {
-              this.updateBadge('⚠️ Error al subir a GitHub');
+              const errData = await res.json().catch(() => ({}));
+              console.error('Detalle error GitHub:', res.status, errData);
+              if (res.status === 401 || res.status === 403) {
+                this.updateBadge('⚠️ Token sin permiso gist');
+                showToast('Tu token de GitHub necesita la casilla "gist" marcada');
+              } else if (res.status === 422) {
+                this.updateBadge('⚠️ Archivo muy grande para Gist');
+                showToast('Usa el botón Respaldo (.JSON) si tienes muchas imágenes pesadas');
+              } else {
+                this.updateBadge(`⚠️ Error GitHub (${res.status})`);
+              }
             }
           } catch (err) {
             this.updateBadge('⚠️ Sin conexión (Guardado local)');
